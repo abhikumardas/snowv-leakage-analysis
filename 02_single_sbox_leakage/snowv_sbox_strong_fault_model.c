@@ -1,4 +1,4 @@
-// SNOW-V 32-bit reference-style implementation S-BOX FAULT
+// SNOW-V 32-bit reference-style implementation Single-entry S-BOX FAULT
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
