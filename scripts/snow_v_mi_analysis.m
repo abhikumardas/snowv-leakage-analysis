@@ -7,6 +7,7 @@ num_bytes = 16;
 if ~exist("run_results_mi", "dir"); mkdir("run_results_mi"); end
 
 all_mi_results = nan(num_runs, num_bytes); 
+all_n_fault    = nan(num_runs, 1);
 valid_runs_mask = false(num_runs, 1);
 
 %% ================= LOOP OVER RUNS =================
@@ -78,6 +79,7 @@ for run = 1:num_runs
         end
         
         all_mi_results(run, :) = mi_run;
+        all_n_fault(run) = n_fault;
         valid_runs_mask(run) = true;
         fprintf("Done (N=%d, Mean MI=%.4f)\n", n_fault, mean(mi_run));
 
@@ -123,6 +125,29 @@ if num_valid > 0
     
     save('run_results_mi/summary_stats.mat', 'mean_mi', 'std_mi', 'num_valid');
     fprintf("\nResults saved to %s\n", report_name);
+
+    %% Finite-Sample Bias Correction & Confidence Margins (Revised Theorem 1)
+    N = round(mean(all_n_fault(valid_runs_mask)));
+    mi_values = valid_data;
+    alpha = 0.01; % 99% confidence level
+    alphabet_size = 256;
+
+    % 1. Miller-Madow first-order finite-sample floor for 256 x 256 joint bins
+    B_MM = ((alphabet_size - 1)^2) / (2 * N * log(2));
+    mi_bias_corrected = max(0, mi_values - B_MM);
+
+    % 2. McDiarmid 99% concentration margin for plug-in Mutual Information
+    delta_MI = (3 * log2(exp(1) * N) / sqrt(2 * N)) * sqrt(log(2 / alpha));
+
+    % 3. Hoeffding 99% margin for bit-level bias |p_hat - 0.5|
+    delta_bit = sqrt(log(2 / alpha) / (2 * N));
+
+    fprintf('\n--- Theorem 1 Finite-Sample Statistical Bounds (N = %d, 99%% CI) ---\n', N);
+    fprintf('Raw plug-in MI mean          : %.6f bits/byte\n', mean(mi_values(:)));
+    fprintf('Miller-Madow floor B_MM(N)   : %.6f bits/byte\n', B_MM);
+    fprintf('Bias-corrected MI mean       : %.6f bits/byte\n', mean(mi_bias_corrected(:)));
+    fprintf('McDiarmid MI margin delta_MI : %.6f bits/byte\n', delta_MI);
+    fprintf('Hoeffding bit-bias margin    : %.6f\n', delta_bit);
 else
     warning("No valid runs were processed. Check your file naming or fault positions.");
 end
